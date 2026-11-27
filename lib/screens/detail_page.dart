@@ -167,8 +167,8 @@ class DetailPage extends StatelessWidget {
 
   Widget _actionRow(BuildContext context) {
     final listenables = <Listenable>[
-      if (watchlistService != null) watchlistService!,
-      if (notificationService != null) notificationService!,
+      ?watchlistService,
+      ?notificationService,
     ];
     return AnimatedBuilder(
       animation: Listenable.merge(listenables),

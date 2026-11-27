@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -11,57 +11,54 @@ import 'package:uts/services/notification_service.dart';
 import 'package:uts/services/watchlist_service.dart';
 
 MovieService _mockService() {
+  http.Response jsonResponse(Object data) => http.Response.bytes(
+    utf8.encode(jsonEncode(data)),
+    200,
+    headers: {'content-type': 'application/json; charset=utf-8'},
+  );
+
   final client = MockClient((request) async {
     if (request.url.path == '/films') {
-      return http.Response(
-        jsonEncode([
-          {
-            'id': 'film-1',
-            'title': 'Spirited Away',
-            'original_title': '千と千尋の神隠し',
-            'description': 'A young girl enters a spirit world.',
-            'director': 'Hayao Miyazaki',
-            'producer': 'Toshio Suzuki',
-            'release_date': '2001',
-            'running_time': '124',
-            'rt_score': '97',
-            'image': '',
-            'movie_banner': '',
-          },
-        ]),
-        200,
-      );
+      return jsonResponse([
+        {
+          'id': 'film-1',
+          'title': 'Spirited Away',
+          'original_title': '千と千尋の神隠し',
+          'description': 'A young girl enters a spirit world.',
+          'director': 'Hayao Miyazaki',
+          'producer': 'Toshio Suzuki',
+          'release_date': '2001',
+          'running_time': '124',
+          'rt_score': '97',
+          'image': '',
+          'movie_banner': '',
+        },
+      ]);
     }
     if (request.url.path == '/people') {
-      return http.Response(
-        jsonEncode([
-          {
-            'id': 'char-1',
-            'name': 'Chihiro Ogino',
-            'gender': 'Female',
-            'age': '10',
-            'eye_color': 'Brown',
-            'hair_color': 'Brown',
-            'films': ['https://ghibliapi.vercel.app/films/film-1'],
-          },
-        ]),
-        200,
-      );
+      return jsonResponse([
+        {
+          'id': 'char-1',
+          'name': 'Chihiro Ogino',
+          'gender': 'Female',
+          'age': '10',
+          'eye_color': 'Brown',
+          'hair_color': 'Brown',
+          'films': ['https://ghibliapi.vercel.app/films/film-1'],
+        },
+      ]);
     }
     if (request.url.path == '/locations') {
-      return http.Response(
-        jsonEncode([
-          {
-            'id': 'loc-1',
-            'name': 'Bathhouse',
-            'climate': 'Temperate',
-            'terrain': 'City',
-            'surface_water': '30',
-            'films': ['https://ghibliapi.vercel.app/films/film-1'],
-          },
-        ]),
-        200,
-      );
+      return jsonResponse([
+        {
+          'id': 'loc-1',
+          'name': 'Bathhouse',
+          'climate': 'Temperate',
+          'terrain': 'City',
+          'surface_water': '30',
+          'films': ['https://ghibliapi.vercel.app/films/film-1'],
+        },
+      ]);
     }
     return http.Response('Not found', 404);
   });
@@ -151,6 +148,8 @@ void main() {
     await tester.pumpWidget(MyApp(service: service));
     await tester.pumpAndSettle();
 
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
+    await tester.pumpAndSettle();
     expect(find.text('Spirited Away'), findsOneWidget);
 
     await tester.tap(find.text('Jelajah'));
