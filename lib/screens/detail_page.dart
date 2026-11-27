@@ -2,14 +2,58 @@ import 'package:flutter/material.dart';
 
 import '../main.dart';
 import '../models/movie.dart';
+import '../services/notification_service.dart';
+import '../services/watchlist_service.dart';
 import '../widgets/movie_image.dart';
+import '../widgets/reminder_sheet.dart';
 
 class DetailPage extends StatelessWidget {
-  const DetailPage({super.key, required this.movie});
+  const DetailPage({
+    super.key,
+    required this.movie,
+    this.watchlistService,
+    this.notificationService,
+  });
+
   final Movie movie;
+  final WatchlistService? watchlistService;
+  final NotificationService? notificationService;
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Detail film')),
+    appBar: AppBar(
+      title: const Text('Detail film'),
+      actions: [
+        if (watchlistService != null)
+          AnimatedBuilder(
+            animation: watchlistService!,
+            builder: (context, _) {
+              final saved = watchlistService!.isFavorite(movie.id);
+              return IconButton(
+                tooltip: saved
+                    ? 'Hapus dari watchlist'
+                    : 'Simpan ke watchlist',
+                onPressed: () {
+                  final added = watchlistService!.toggleFavorite(movie);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      duration: const Duration(seconds: 2),
+                      content: Text(
+                        added
+                            ? '"${movie.title}" disimpan ke Watchlist.'
+                            : '"${movie.title}" dihapus dari Watchlist.',
+                      ),
+                    ),
+                  );
+                },
+                icon: Icon(
+                  saved ? Icons.bookmark : Icons.bookmark_border,
+                ),
+              );
+            },
+          ),
+      ],
+    ),
     body: SingleChildScrollView(
       child: Center(
         child: ConstrainedBox(
@@ -69,6 +113,11 @@ class DetailPage extends StatelessWidget {
                         ),
                       ],
                     ),
+                    if (watchlistService != null ||
+                        notificationService != null) ...[
+                      const SizedBox(height: 16),
+                      _actionRow(context),
+                    ],
                     const SizedBox(height: 24),
                     const Text(
                       'Di balik cerita',
@@ -115,6 +164,63 @@ class DetailPage extends StatelessWidget {
       ),
     ),
   );
+
+  Widget _actionRow(BuildContext context) {
+    final listenables = <Listenable>[
+      if (watchlistService != null) watchlistService!,
+      if (notificationService != null) notificationService!,
+    ];
+    return AnimatedBuilder(
+      animation: Listenable.merge(listenables),
+      builder: (context, _) {
+        final saved = watchlistService?.isFavorite(movie.id) ?? false;
+        final watched = watchlistService?.isWatched(movie.id) ?? false;
+        final hasReminder =
+            notificationService?.hasReminderFor(movie.id) ?? false;
+
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (watchlistService != null)
+              FilledButton.tonalIcon(
+                onPressed: () => watchlistService!.toggleFavorite(movie),
+                icon: Icon(saved ? Icons.bookmark : Icons.bookmark_add_outlined),
+                label: Text(saved ? 'Di Watchlist' : 'Simpan Watchlist'),
+              ),
+            if (watchlistService != null)
+              FilterChip(
+                selected: watched,
+                label: Text(watched ? 'Sudah Ditonton' : 'Tandai Selesai'),
+                avatar: Icon(
+                  watched ? Icons.check_circle : Icons.circle_outlined,
+                  size: 18,
+                ),
+                onSelected: (_) => watchlistService!.toggleWatched(movie),
+              ),
+            if (notificationService != null)
+              ActionChip(
+                avatar: Icon(
+                  hasReminder
+                      ? Icons.notifications_active
+                      : Icons.alarm_add_outlined,
+                  size: 18,
+                ),
+                label: Text(
+                  hasReminder ? 'Pengingat Aktif' : 'Ingatkan Nonton',
+                ),
+                onPressed: () => showReminderSheet(
+                  context,
+                  movie: movie,
+                  notificationService: notificationService!,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _credit(String label, String value) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: Column(

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'screens/catalog_page.dart';
+import 'screens/home_shell.dart';
 import 'services/movie_service.dart';
 
 void main() => runApp(const MyApp());
@@ -31,6 +31,6 @@ class MyApp extends StatelessWidget {
         ),
       ),
     ),
-    home: CatalogPage(service: service),
+    home: HomeShell(service: service),
   );
 }

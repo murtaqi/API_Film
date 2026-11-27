@@ -3,14 +3,27 @@ import 'package:flutter/material.dart';
 import '../main.dart';
 import '../models/movie.dart';
 import '../services/movie_service.dart';
+import '../services/notification_service.dart';
+import '../services/watchlist_service.dart';
 import '../widgets/movie_image.dart';
 import 'detail_page.dart';
 
 enum MovieSort { score, newest, title }
 
 class CatalogPage extends StatefulWidget {
-  const CatalogPage({super.key, this.service});
+  const CatalogPage({
+    super.key,
+    this.service,
+    this.watchlistService,
+    this.notificationService,
+    this.notificationBell,
+    this.onMoviesLoaded,
+  });
   final MovieService? service;
+  final WatchlistService? watchlistService;
+  final NotificationService? notificationService;
+  final Widget? notificationBell;
+  final ValueChanged<List<Movie>>? onMoviesLoaded;
   @override
   State<CatalogPage> createState() => _CatalogPageState();
 }
@@ -21,12 +34,24 @@ class _CatalogPageState extends State<CatalogPage> {
   final _search = TextEditingController();
   String? _director;
   MovieSort _sort = MovieSort.score;
+  bool _notifiedMovies = false;
 
   @override
   void initState() {
     super.initState();
     _service = widget.service ?? MovieService();
-    _movies = _service.fetchMovies();
+    _movies = _loadMovies();
+  }
+
+  Future<List<Movie>> _loadMovies() async {
+    final result = await _service.fetchMovies();
+    if (!_notifiedMovies && widget.onMoviesLoaded != null) {
+      _notifiedMovies = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onMoviesLoaded!(result);
+      });
+    }
+    return result;
   }
 
   @override
@@ -37,7 +62,8 @@ class _CatalogPageState extends State<CatalogPage> {
   }
 
   Future<void> _reload() async {
-    final next = _service.fetchMovies();
+    _notifiedMovies = false;
+    final next = _loadMovies();
     setState(() {
       _movies = next;
     });
@@ -66,6 +92,7 @@ class _CatalogPageState extends State<CatalogPage> {
         ],
       ),
       actions: [
+        if (widget.notificationBell != null) widget.notificationBell!,
         IconButton(
           onPressed: _reload,
           tooltip: 'Muat ulang film',
@@ -383,7 +410,13 @@ class _CatalogPageState extends State<CatalogPage> {
     child: InkWell(
       onTap: () => Navigator.push(
         context,
-        MaterialPageRoute<void>(builder: (_) => DetailPage(movie: movie)),
+        MaterialPageRoute<void>(
+          builder: (_) => DetailPage(
+            movie: movie,
+            watchlistService: widget.watchlistService,
+            notificationService: widget.notificationService,
+          ),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -393,6 +426,54 @@ class _CatalogPageState extends State<CatalogPage> {
               fit: StackFit.expand,
               children: [
                 MovieImage(url: movie.image),
+                if (widget.watchlistService != null)
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: AnimatedBuilder(
+                      animation: widget.watchlistService!,
+                      builder: (context, _) {
+                        final saved = widget.watchlistService!.isFavorite(
+                          movie.id,
+                        );
+                        return Material(
+                          color: Colors.black54,
+                          shape: const CircleBorder(),
+                          child: IconButton(
+                            constraints: const BoxConstraints.tightFor(
+                              width: 34,
+                              height: 34,
+                            ),
+                            padding: EdgeInsets.zero,
+                            iconSize: 18,
+                            tooltip: saved
+                                ? 'Hapus dari watchlist'
+                                : 'Simpan ke watchlist',
+                            onPressed: () {
+                              final added = widget.watchlistService!
+                                  .toggleFavorite(movie);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  duration: const Duration(seconds: 2),
+                                  content: Text(
+                                    added
+                                        ? '"${movie.title}" disimpan ke Watchlist.'
+                                        : '"${movie.title}" dihapus dari Watchlist.',
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: Icon(
+                              saved ? Icons.bookmark : Icons.bookmark_border,
+                              color: saved
+                                  ? const Color(0xFFCDDBA2)
+                                  : Colors.white,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
                 Positioned(
                   top: 10,
                   right: 10,
